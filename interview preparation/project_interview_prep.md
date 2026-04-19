@@ -1,6 +1,6 @@
 # Crypto AI Agent Interview Preparation
 
-基于代码库整理：`/Users/kevinlee/Desktop/Crypto_AI_Agent/crypto_ai_agent`
+基于代码库整理：`/Users/kevinlee/Desktop/Crypto_AI_Agent`
 
 使用方式：
 - 先看“中文总览”或“English Overview”，快速建立完整讲述框架

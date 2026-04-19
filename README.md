@@ -193,35 +193,34 @@ Structured data is stable for **UI binding and regression tests**; natural langu
 ## 5. Directory Structure / 目录结构
 
 ```
-crypto_ai_agent/
-  app/
-    main.py                 # FastAPI entry
-    api/
-      routes.py             # POST /analyze-wallet, POST /agent/analyze-wallet, GET /health
-    services/
-      mock_data.py          # Default mock ledger (replace with chain client later)
-      feature_extraction.py # Transactions → numeric / behavioral features
-      wallet_resolve.py     # Infer focal address when only mocks are sent
-      ai_analysis.py        # Rules + OpenAI (httpx), fallback on errors
-      agent_tools.py        # LangChain tools wrapping mock/features/risk services
-      agent_runner.py       # Minimal tool-calling agent runner (LangChain)
-      agent_formatting.py   # Post-process: risk parsing, tool summaries, NL answer
-    models/
-      schemas.py            # Pydantic: Transaction, request/response models
-      agent_schemas.py      # Agent API request/response models
-  utils/
-    config.py               # Env-based settings (thresholds, OpenAI)
-  data/
-    sample_mock_transactions.json   # Field reference
-    analyze_wallet_request.example.json  # Full request body example
-  tests/
-    test_api.py
-    test_feature_extraction.py
-    test_agent_api.py
-    test_agent_formatting.py
-    conftest.py
-  requirements.txt
-  .env.example
+app/
+  main.py                 # FastAPI entry
+  api/
+    routes.py             # POST /analyze-wallet, POST /agent/analyze-wallet, GET /health
+  services/
+    mock_data.py          # Default mock ledger (replace with chain client later)
+    feature_extraction.py # Transactions → numeric / behavioral features
+    wallet_resolve.py     # Infer focal address when only mocks are sent
+    ai_analysis.py        # Rules + OpenAI (httpx), fallback on errors
+    agent_tools.py        # LangChain tools wrapping mock/features/risk services
+    agent_runner.py       # Minimal tool-calling agent runner (LangChain)
+    agent_formatting.py   # Post-process: risk parsing, tool summaries, NL answer
+  models/
+    schemas.py            # Pydantic: Transaction, request/response models
+    agent_schemas.py      # Agent API request/response models
+utils/
+  config.py               # Env-based settings (thresholds, OpenAI)
+data/
+  sample_mock_transactions.json   # Field reference
+  analyze_wallet_request.example.json  # Full request body example
+tests/
+  test_api.py
+  test_feature_extraction.py
+  test_agent_api.py
+  test_agent_formatting.py
+  conftest.py
+requirements.txt
+.env.example
 ```
 
 ---

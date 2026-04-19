@@ -30,3 +30,4 @@
 - Expanded request and response schema metadata with field descriptions and example payloads, making the docs-based frontend more self-explanatory.
 - Kept the existing backend logic and API behavior unchanged while making the demo experience cleaner and more presentation-friendly.
 - Updated the interview preparation document structure so project explanation, system layering, and Q&A are easier to scan in both Chinese and English.
+- Flattened the repository layout by moving the project contents from the nested `crypto_ai_agent/` directory to the Git root, so the GitHub view opens directly into the actual app files.
