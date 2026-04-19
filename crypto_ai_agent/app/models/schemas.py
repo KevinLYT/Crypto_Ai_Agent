@@ -11,19 +11,50 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 class Transaction(BaseModel):
     """Single on-chain style transfer record (MVP: mock-friendly)."""
 
-    timestamp: datetime
-    from_address: str
-    to_address: str
-    amount: float = Field(ge=0)
-    token: str
-    tx_type: Literal["transfer", "swap", "contract_call", "other"] = "transfer"
+    timestamp: datetime = Field(..., description="Transaction timestamp in ISO-8601 format.")
+    from_address: str = Field(..., description="Source wallet address.")
+    to_address: str = Field(..., description="Destination wallet address.")
+    amount: float = Field(..., ge=0, description="Transferred amount in the given token unit.")
+    token: str = Field(..., description="Token symbol, for example USDT or ETH.")
+    tx_type: Literal["transfer", "swap", "contract_call", "other"] = Field(
+        default="transfer",
+        description="Simplified transaction type used by the MVP.",
+    )
 
 
 class AnalyzeWalletRequest(BaseModel):
     """POST /analyze-wallet body."""
 
-    wallet_address: Optional[str] = None
-    mock_transactions: Optional[List[Transaction]] = None
+    model_config = {
+        "json_schema_extra": {
+            "examples": [
+                {
+                    "wallet_address": "0xtestwallet0000000000000000000000000001",
+                },
+                {
+                    "mock_transactions": [
+                        {
+                            "timestamp": "2024-06-01T10:00:00Z",
+                            "from_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                            "to_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                            "amount": 100.0,
+                            "token": "USDT",
+                            "tx_type": "transfer",
+                        }
+                    ]
+                },
+            ]
+        }
+    }
+
+    wallet_address: Optional[str] = Field(
+        default=None,
+        description="Target wallet address. If omitted, the API can infer one from mock_transactions.",
+    )
+    mock_transactions: Optional[List[Transaction]] = Field(
+        default=None,
+        description="Optional custom transaction list. If omitted, the API generates deterministic mock data.",
+    )
 
     @field_validator("wallet_address")
     @classmethod
@@ -70,6 +101,6 @@ class AIAnalysis(BaseModel):
 class AnalyzeWalletResponse(BaseModel):
     """API envelope."""
 
-    wallet_address: str
-    extracted_features: ExtractedFeatures
-    ai_analysis: AIAnalysis
+    wallet_address: str = Field(..., description="Normalized subject wallet address used for analysis.")
+    extracted_features: ExtractedFeatures = Field(..., description="Deterministic behavioral features.")
+    ai_analysis: AIAnalysis = Field(..., description="Structured risk analysis from rules or OpenAI.")

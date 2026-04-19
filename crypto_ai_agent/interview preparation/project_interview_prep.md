@@ -2,334 +2,577 @@
 
 基于代码库整理：`/Users/kevinlee/Desktop/Crypto_AI_Agent/crypto_ai_agent`
 
-说明：
-- 本文档基于当前项目真实代码整理。
-- 若涉及未来扩展或生产化方向，会明确写成“基于代码的推断”。
-- 目标不是背稿，而是帮助你把回答讲得自然、清楚、有工程感。
+使用方式：
+- 先看“中文总览”或“English Overview”，快速建立完整讲述框架
+- 再看中文或英文问答区，按面试问题练回答
+- 所有内容都基于当前真实代码；涉及未来扩展时会明确说明是“基于代码推断”
 
-## 1. Why keep both `/analyze-wallet` and `/agent/analyze-wallet`?
+---
 
-### 中文问题
-为什么这个项目要同时保留 `/analyze-wallet` 和 `/agent/analyze-wallet` 两个接口？
+# 中文总览
 
-### English Question
-Why does the project keep both `/analyze-wallet` and `/agent/analyze-wallet` instead of using just one endpoint?
+## 一眼看懂的项目完整分层介绍
 
-### 中文回答
+### 1. 项目一句话
+
+这是一个用 FastAPI 搭建的钱包风险分析后端项目。它先把交易数据转换成结构化特征，再通过 rule-based 或 LLM 生成风险分析；同时还提供一个基于 LangChain tools 的 Agent 接口，用来处理自然语言提问。
+
+### 2. 系统分层
+
+#### API 层
+
+- 文件：`app/api/routes.py`
+- 作用：接收请求、参数校验、组织调用、返回统一 JSON
+
+#### Schema 层
+
+- 文件：`app/models/schemas.py`、`app/models/agent_schemas.py`
+- 作用：定义请求和响应结构，保证接口契约稳定
+
+#### Data / Input Preparation 层
+
+- 文件：`app/services/mock_data.py`、`app/services/wallet_resolve.py`
+- 作用：准备交易数据，并确定分析的主体钱包地址
+
+#### Feature Extraction 层
+
+- 文件：`app/services/feature_extraction.py`
+- 作用：把原始交易转换成结构化特征，比如净流量、大额交易数、高频标记、独立对手方数量
+
+#### Analysis 层
+
+- 文件：`app/services/ai_analysis.py`
+- 作用：基于特征输出统一结构的风险分析
+- 特点：无 key 时走 rule-based；有 key 时可走 OpenAI；失败时回退 rule-based
+
+#### Agent Orchestration 层
+
+- 文件：`app/services/agent_tools.py`、`app/services/agent_runner.py`
+- 作用：把已有分析能力包装成 tools，让模型根据用户问题决定调用哪些工具
+
+#### Agent Formatting 层
+
+- 文件：`app/services/agent_formatting.py`
+- 作用：把 Agent 不稳定的原始输出转成稳定的产品输出，包括自然语言答案、结构化风险对象和工具轨迹
+
+### 3. 两条主链路
+
+#### 固定 pipeline
+
+- 接口：`POST /analyze-wallet`
+- 本质：deterministic pipeline
+- 作用：稳定、低成本、可测试的 baseline 分析链路
+
+流程：
+
+1. 接收 `wallet_address` 或 `mock_transactions`
+2. 规范化输入并确定主体钱包
+3. 提取结构化特征
+4. 进入分析层
+5. 无 key 时走 rule-based，有 key 时可走 LLM，失败再回退规则
+6. 返回统一 JSON
+
+#### Agent 链路
+
+- 接口：`POST /agent/analyze-wallet`
+- 本质：LLM-driven orchestration
+- 作用：根据用户自然语言问题动态调用工具
+
+流程：
+
+1. 接收 `wallet_address` 和 `question`
+2. LangChain Agent 选择是否调用工具
+3. Tools 复用已有 service：取交易、提特征、做风险评估
+4. 后处理层整理出 `agent_answer`、`risk_assessment`、`tool_trace`
+5. 返回适合前端和调试的响应结构
+
+### 4. 你可以怎么给面试官讲
+
+你可以直接这样说：
+
+> 我的项目底层是一个 deterministic wallet analysis pipeline。它先把交易转换成结构化特征，再通过 rule-based 或可选的 LLM 输出统一的风险分析结果。在这个基础上，我又加了一层 Agent orchestration，把已有分析能力包装成 tools，让模型能根据用户问题动态决定调用顺序。所以这个项目不是单纯的 LLM demo，而是一个以 feature extraction 和稳定输出契约为核心的后端 MVP。
+
+### 5. 最关键的一句话
+
+> rule-based 是底座，LLM 是增强层，Agent 是编排层。
+
+---
+
+# 中文问答区
+
+## Q1
+
+**问题**
+
+> 为什么这个项目要同时保留 `/analyze-wallet` 和 `/agent/analyze-wallet` 两个接口？
+
+**回答**
+
 我保留这两个接口，不是因为历史包袱，而是因为它们服务的是两类不同需求。
 
-`/analyze-wallet` 是固定 pipeline，它的特点是确定性强、成本低、输出稳定，而且即使没有 OpenAI key 也可以通过规则分析正常返回结果。所以它更像系统的基础分析链路，适合做标准化风险输出、测试和后续生产化扩展。
+`/analyze-wallet` 是固定 pipeline，它稳定、低成本、容易测试，而且没有 OpenAI key 也能通过 rule-based analysis 正常返回结果，所以它更像系统的 baseline 分析链路。
 
-`/agent/analyze-wallet` 则是自然语言交互层。它把取交易、特征提取、风险评估封装成工具，让模型根据用户问题决定调用哪些工具、按什么顺序调用。所以它更灵活，更适合问答式场景和展示 Agent 能力，但成本和不确定性也更高。
+`/agent/analyze-wallet` 是自然语言交互层。它把已有能力包装成 tools，让模型根据用户问题决定调用哪些工具、按什么顺序调用，所以更灵活，更适合问答式场景和展示 Agent 能力。
 
-所以这两个接口分别代表两种能力：
-- 固定 pipeline 负责稳定分析
-- Agent 接口负责智能编排和自然语言交互
+一句话总结：一个偏 stable baseline，一个偏 AI interaction。
 
-一句话总结就是：一个偏 production baseline，一个偏 AI interaction layer。
+## Q2
 
-### English Answer
-I keep both endpoints because they serve different goals.
+**问题**
 
-`/analyze-wallet` is the deterministic pipeline. It is stable, lower-cost, easier to test, and it still works without an OpenAI key because it can fall back to rule-based analysis. So it acts as the system's baseline analysis path.
+> 这个项目真正的核心模块是什么？为什么？
 
-`/agent/analyze-wallet` is the natural-language interaction layer. It wraps transaction loading, feature extraction, and risk assessment as tools, and lets the model decide which tools to call and in what order based on the user's question. That makes it more flexible, but also more expensive and less predictable.
+**回答**
 
-So the two endpoints represent two different capabilities:
-- the fixed pipeline for stable analysis
-- the agent endpoint for intelligent orchestration and question-driven interaction
-
-In one sentence: one is the production-style baseline, and the other is the AI interaction layer.
-
-## 2. What is the real core of the project?
-
-### 中文问题
-这个项目真正的核心模块是什么？为什么？
-
-### English Question
-What is the real core module of the project, and why?
-
-### 中文回答
 我认为这个项目真正的核心不是 OpenAI，也不是 LangChain，而是固定分析 pipeline，尤其是 feature extraction 这一层。
 
-原因是这层定义了整个系统真正依赖的数据抽象。原始交易数据进入系统之后，并不会直接交给模型，而是先被转换成一组结构化特征，比如总交易数、流入流出、净流量、大额交易次数、独立对手方数量和高频行为标记。
+因为这层定义了整个系统真正依赖的数据抽象。原始交易不会直接交给模型，而是先转换成结构化特征，比如总交易数、净流量、大额交易数、独立对手方数量和高频标记。后面的规则分析、LLM 分析、Agent tools，本质上都在复用这层产出的结果。
 
-后面的规则分析、LLM 分析，甚至 Agent tools，本质上都在复用这层产出的结果。也就是说，这一层才是整个系统的公共基础能力。
+如果去掉 OpenAI，这个项目还能跑；如果去掉 Agent，这个项目也还成立；但如果没有 feature extraction，这个项目就只剩一个很薄的 LLM demo。
 
-如果把 OpenAI 去掉，这个项目仍然能跑；如果把 Agent 去掉，这个项目仍然成立；但如果没有 feature extraction 和固定 pipeline，整个项目就只剩下一个很薄的 LLM demo。
+## Q3
 
-### English Answer
-The real core of the project is not OpenAI and not LangChain. It is the fixed analysis pipeline, especially the feature extraction layer.
+**问题**
 
-That layer defines the actual data abstraction used by the whole system. Instead of feeding raw transactions directly into the model, the system first converts them into structured features such as total transactions, inflow/outflow, net flow, large transaction count, unique counterparties, and high-frequency flags.
+> 为什么不让大模型直接读原始交易，而要先做 feature extraction？
 
-The rule engine, the LLM-based analysis, and even the agent tools all depend on that same feature layer. So this is the shared foundation of the system.
+**回答**
 
-If we remove OpenAI, the project still works. If we remove the agent, the project still works. But if we remove feature extraction and the fixed pipeline, the project becomes just a thin LLM demo.
+因为我想先做降噪、结构化和可控。
 
-## 3. Why not send raw transactions directly to the LLM?
+原始交易对 LLM 来说噪声大、token 成本高，而且输出不够稳定。先做 feature extraction，相当于把原始行为压缩成更精炼、更可解释的输入空间。这样既降低成本，也提高输入一致性，还能让规则引擎和 LLM 共用同一套输入契约。
 
-### 中文问题
-为什么不让大模型直接读取所有原始交易明细，而要先做 feature extraction？
+所以这不只是“省钱”，而是让整个系统更稳定、可替换、可测试。
 
-### English Question
-Why not let the LLM read all raw transaction records directly? Why add feature extraction first?
+## Q4
 
-### 中文回答
-我先做 feature extraction，核心是为了降噪、结构化和可控。
+**问题**
 
-原始交易明细对 LLM 有几个问题。第一，噪声比较大，很多字段对当前风险判断并不直接有帮助。第二，原始数据量一大，token 成本会上升，响应速度也会变差。第三，模型直接读原始明细时，输出更容易不稳定，不利于回归测试和前端消费。
+> 固定 pipeline 从收到请求到返回结果，是怎么走的？
 
-所以我先把交易压缩成结构化统计特征，让模型看到的是一个更精炼、更可解释的输入空间。这样做有三个好处：
-- 降低 token 成本
-- 提高分析输入的一致性
-- 让规则引擎和 LLM 可以共用同一套输入契约
+**回答**
 
-所以这不是单纯为了“省钱”，更重要的是把系统做成工程上更稳定、可替换、可测试的结构。
+这条链路是一个明确顺序的 deterministic flow。
 
-### English Answer
-I add feature extraction first for three reasons: denoising, structuring, and control.
+第一步，请求进入 FastAPI 路由层，通过 Pydantic 做参数校验。
 
-Raw transaction records create several problems for an LLM. They contain a lot of noise, they increase token cost and latency as data grows, and they make the model output less stable and harder to test.
+第二步，系统决定数据来源。如果传了 `mock_transactions`，就直接使用；如果没有，就根据 `wallet_address` 生成 deterministic mock transactions。
 
-By converting transactions into structured statistics first, I give the model a cleaner and more explainable input space. That brings three benefits:
-- lower token cost
-- more consistent analysis input
-- a shared input contract for both the rule engine and the LLM
+第三步，系统确定分析主体钱包。显式传了 `wallet_address` 就优先使用；否则就从交易里做一个 MVP 级启发式推断。
 
-So the goal is not just saving money. It is making the system more stable, replaceable, and testable from an engineering perspective.
+第四步，交易进入 feature extraction，被转换成结构化特征。
 
-## 4. How does the fixed pipeline work end to end?
+第五步，特征进入分析层。没有 OpenAI key 时直接走 `rule_based_analysis`；有 key 时优先走 OpenAI；如果模型失败或 JSON 解析失败，就回退规则分析。
 
-### 中文问题
-固定 pipeline 从收到请求到返回结果，中间按顺序经过哪些步骤？
+第六步，系统返回统一结构的响应，包括 `wallet_address`、`extracted_features`、`ai_analysis`。
 
-### English Question
-How does the fixed pipeline work step by step from request to response?
+一句话压缩版：输入规范化 -> 数据准备 -> 主体钱包确定 -> 特征提取 -> 风险分析 -> 统一结构返回。
 
-### 中文回答
-固定 pipeline 是一个确定性分析链路，我是故意把它设计成明确顺序的。
+## Q5
 
-第一步，请求进入 FastAPI 路由层，先通过 Pydantic 做参数校验，保证输入格式合法。
+**问题**
 
-第二步，路由层决定数据来源。如果用户传了 `mock_transactions`，系统就直接使用这些交易；如果没有传，就根据 `wallet_address` 调用 mock data 层生成一份可复现的交易样本。
+> 为什么 `AIAnalysis` 要设计成统一 schema？
 
-第三步，系统确定本次分析的主体钱包。如果请求里已经显式给了 `wallet_address`，就优先使用它；如果没有，就从交易列表里用启发式方法推断一个主要地址。
+**回答**
 
-第四步，交易列表进入 feature extraction 层，被转换成结构化特征，包括总交易数、流入流出、净流量、独立对手方数量、大额交易统计、活跃天数和高频行为标记等。
+核心原因是让分析来源可替换，但系统接口不变。
 
-第五步，这些特征进入 risk analysis 层。如果环境里没有 OpenAI key，就走规则分析；如果有 key，就调用 LLM 生成结构化风险结果；但如果模型调用失败或返回不合法 JSON，又会自动回退到规则分析。
+这个项目里有规则分析和 LLM 分析两种来源。如果它们返回不同格式，那上层 API、前端、测试、Agent tools 都得分别适配两套结构，复杂度会明显上升。
 
-第六步，系统把钱包地址、提取到的特征、风险等级、风险原因和后续建议封装成统一的响应 schema 返回。
+统一 schema 的好处有三个：
 
-一句话压缩版：输入规范化 -> 数据准备 -> 确定分析对象 -> 特征提取 -> 风险分析 -> 统一结构返回。
+- 上层调用简单
+- 回退和容错简单
+- 测试和维护更轻
 
-### English Answer
-The fixed pipeline is intentionally designed as a deterministic sequence.
+从架构角度说，这就是在做稳定输出契约。
 
-First, the request enters the FastAPI route layer, where Pydantic validates the input format.
+## Q6
 
-Second, the route decides where the transaction data comes from. If the user provides `mock_transactions`, the system uses them directly. Otherwise, it generates a deterministic mock transaction sample from the wallet address.
+**问题**
 
-Third, the system determines the target wallet for analysis. If `wallet_address` is explicitly provided, it uses that value. Otherwise, it infers the main wallet heuristically from the transactions.
+> 为什么 `agent_formatting` 这一层是必要的？
 
-Fourth, the transaction list goes into the feature extraction layer, which converts it into structured features such as total transactions, inflow/outflow, net flow, unique counterparties, large transaction statistics, active days, and high-frequency flags.
+**回答**
 
-Fifth, those features enter the risk analysis layer. If there is no OpenAI key, the system uses rule-based analysis. If there is a key, it calls the LLM to generate structured risk output. If the model call fails or returns invalid JSON, it falls back to the rule-based path.
+因为 Agent 的原始输出天然不稳定，不适合直接给前端或上层业务。
 
-Sixth, the system wraps the wallet address, extracted features, risk level, risk reasons, and follow-up suggestions into a unified response schema and returns it.
+如果没有这一层，会有三个问题：
 
-Short version: input normalization -> data preparation -> target wallet resolution -> feature extraction -> risk analysis -> unified response.
+- 最终自然语言输出不稳定，不适合前端绑定和自动化测试
+- 风险等级、风险原因、建议、特征和工具调用过程这些结构化信息容易丢失
+- 可观测性会变差，不利于调试和演示
 
-## 5. Why unify `AIAnalysis` into one schema?
+所以 `agent_formatting` 的本质不是美化输出，而是把不稳定的 Agent 推理结果转成稳定的产品输出：自然语言答案、结构化风险对象、工具轨迹各自服务不同场景。
 
-### 中文问题
-为什么 `AIAnalysis` 要设计成统一 schema，而不是让规则和 LLM 各自返回不同格式？
+## Q7
 
-### English Question
-Why is `AIAnalysis` designed as a unified schema instead of letting the rule engine and the LLM return different formats?
+**问题**
 
-### 中文回答
-我把 `AIAnalysis` 设计成统一 schema，核心目的是让“分析来源可替换，但系统接口不变”。
+> `wallet_resolve` 为什么不是一个很高级的设计，但仍然值得保留？
 
-这个项目里有两种分析来源：规则分析和 LLM 分析。如果它们各自返回不同格式，那上层 API、前端、测试代码、Agent 工具都要分别适配两套结构，复杂度会明显上升。
+**回答**
 
-统一 schema 的价值主要有三个：
-- 上层调用简单。无论底层是规则还是 LLM，调用方都只处理一种结构。
-- 容错和回退简单。模型失败时可以直接切回规则分析，不需要改后续逻辑。
-- 测试和维护更轻。只需要围绕一个稳定输出契约做校验。
+因为它本质上只是一个 MVP 级启发式。没有显式 `wallet_address` 时，它只是统计哪个地址出现次数最多，就把它当成分析主体，这当然不够严谨，真实链上环境里可能会误判中转地址、多签或合约地址。
 
-从架构角度讲，这其实是在做“稳定输出契约”。规则和 LLM 是不同实现，但对外暴露的是同一个分析对象。
+但它仍然值得保留，因为它解决了一个很实际的问题：在“只传交易列表、不传主体地址”的场景下，系统至少还能继续工作。
 
-### English Answer
-I designed `AIAnalysis` as a unified schema so that the analysis source can change while the system interface stays the same.
+所以我会把它定义成兼容性补丁，而不是高级智能能力。它的价值在于降低输入门槛、支持 demo 场景、给系统提供默认行为。
 
-This project has two analysis sources: rule-based logic and LLM-based analysis. If they returned different formats, then the API layer, frontend, tests, and agent tools would all need separate handling logic for each mode. That would increase complexity a lot.
+## Q8
 
-The unified schema brings three main benefits:
-- simpler upstream integration, because callers only handle one format
-- easier fallback behavior, because the system can switch from the LLM to rules without changing later stages
-- easier testing and maintenance, because validation is centered on one stable output contract
+**问题**
 
-Architecturally, this is about creating a stable output contract. The rule engine and the LLM are different implementations, but they expose the same analysis object to the rest of the system.
+> 你这个项目最像 production 的地方是什么，最不像 production 的地方又是什么？
 
-## 6. Why is `agent_formatting` necessary?
+**回答**
 
-### 中文问题
-为什么 `agent_formatting` 这一层是必要的？如果没有它会怎样？
+最像 production 的地方，不是用了 OpenAI 或 LangChain，而是分层和输出契约设计。
 
-### English Question
-Why is the `agent_formatting` layer necessary, and what would happen without it?
+比如：
 
-### 中文回答
-`agent_formatting` 必要的原因是：Agent 的原始输出天然不稳定，不适合直接交给前端或上层业务使用。
+- route、service、schema 分层清楚
+- 固定 pipeline 和 Agent 共用同一套底层能力
+- 输出统一为结构化 schema
+- LLM 调用失败时有规则回退
 
-如果没有这一层，会有三个明显问题。
+最不像 production 的地方，是数据真实性和业务深度还不够。当前还是 mock data，没有真实链上接入、地址标签、缓存、持久化和更完整的可观测性体系。
 
-第一，最终输出不稳定。Agent 的最终回答是自然语言，它可能这次详细、下次简略，甚至格式变化都很大。这样的输出不适合前端做稳定绑定，也不利于自动化测试。
+所以更准确地说，它是一个结构清楚的 backend MVP，而不是完整的 production risk platform。
 
-第二，结构化信息可能丢失。这个项目真正有价值的，不只是最后一句自然语言判断，还包括风险等级、风险原因、建议、提取出的特征以及工具调用过程。如果只返回模型原话，很多中间价值会被丢掉。
+## Q9
 
-第三，可观测性会变差。加了 formatting layer 之后，我可以从 `intermediate_steps` 和 `run_state` 里恢复结构化风险、整理 `tool_trace`，更容易调试，也更适合演示 Agent 实际做了什么。
+**问题**
 
-所以这层的本质不是“美化输出”，而是把 Agent 不稳定的推理结果，转换成稳定的产品输出：结构化风险对象、自然语言答案和工具轨迹分别服务不同场景。
+> 你说 Agent 是 orchestration layer，不是业务层。两者边界怎么定义？
 
-### English Answer
-The `agent_formatting` layer is necessary because raw agent output is naturally unstable and should not be exposed directly to the frontend or upper business layers.
+**回答**
 
-Without it, there would be three main problems.
+我会把边界定义成一句话：业务层负责能力本身，orchestration layer 负责什么时候、按什么顺序调用这些能力。
 
-First, the final output would be unstable. The agent's answer is natural language, so it may be detailed in one run, short in another, and vary in structure. That is bad for frontend binding and automated tests.
+在这个项目里，业务层包括 mock data、wallet resolve、feature extraction 和 risk analysis。这些模块即使没有 Agent 也能单独运行。
 
-Second, structured information could be lost. The valuable output of this project is not just one sentence like "this wallet looks suspicious." It also includes risk level, reasons, follow-up suggestions, extracted features, and the tool execution path. If we only return the model's final text, a lot of that value disappears.
+Agent 不负责重新实现这些逻辑，它只是把这些能力包装成 tools，然后根据用户问题决定要不要调用、先调用哪个、最后怎么组织回答。
 
-Third, observability would be weaker. With the formatting layer, I can recover structured risk results from `run_state` and `intermediate_steps`, and I can also build `tool_trace` summaries for debugging and demos.
+所以业务层回答的是“怎么做”，Agent 层回答的是“什么时候调、按什么顺序调、最后怎么表达”。
 
-So this layer is not just about polishing text. It converts unstable reasoning output into stable product output: structured risk data, natural-language answer, and tool trace for different consumers.
+## Q10
 
-## 7. Why is `wallet_resolve` not a very advanced design, but still worth keeping?
+**问题**
 
-### 中文问题
-`wallet_resolve` 为什么不是一个很高级的设计，但又仍然值得保留？
+> 这个项目是不是有一个 baseline pipeline？它的流程是什么？
 
-### English Question
-Why is `wallet_resolve` not a very advanced design, but still still worth keeping?
+**回答**
 
-### 中文回答
-`wallet_resolve` 不是一个很高级的设计，因为它本质上只是一个 MVP 级启发式。
+有，而且这个 baseline 很明确，就是 `POST /analyze-wallet` 对应的固定分析链路。
 
-当请求里没有明确给出 `wallet_address` 时，它只是简单统计交易中地址出现的次数，然后把出现最多的地址当成分析主体。这个方法实现很轻，也很容易理解，但它并不严谨。在真实链上环境里，如果遇到中转地址、多签钱包、合约地址或者复杂资金流，这种方法可能会误判。
+它不是一个纯 LLM 流程，而是一个以 deterministic feature extraction 和 rule-based analysis 为底座的后端 pipeline。流程本质上是：
 
-但它依然值得保留，因为它解决了一个很实际的问题：在“只传交易列表、不传主体地址”的场景下，系统至少还能继续工作，而不是直接中断。
+- 输入规范化
+- 主体钱包确定
+- feature extraction
+- risk analysis
+- 统一结构返回
 
-所以我会把它定义成一个兼容性补丁，而不是核心智能能力。它的价值不在于先进，而在于：
-- 降低调用门槛
-- 支持 demo 场景
-- 把系统做成“有默认行为”的产品
+更关键的是，在 `analyze_wallet_ai` 里：
 
-面试时可以补一句：代码里其实也已经明确承认这是 MVP 启发式，生产环境更合理的做法是显式传入 `wallet_address`。
+- 没有 key 时直接走 `rule_based_analysis`
+- 有 key 时才尝试 OpenAI
+- 如果模型失败，也会回退规则
 
-### English Answer
-`wallet_resolve` is not an advanced design because it is basically an MVP-level heuristic.
+所以从工程角度讲，这个项目的 baseline 不依赖 LLM 才能成立。
 
-When the request does not provide `wallet_address`, it simply counts how often each address appears in the transactions and treats the most frequent one as the subject wallet. This approach is lightweight and easy to understand, but it is not rigorous. In a real on-chain environment, it could misidentify relayers, multisig wallets, contracts, or intermediate addresses.
+## Q11
 
-But it is still worth keeping because it solves a practical problem: in the "transactions only" scenario, the system can still proceed instead of failing immediately.
+**问题**
 
-So I would describe it as a compatibility helper rather than a core intelligence module. Its value is not sophistication. Its value is:
-- lowering the input barrier
-- supporting demo scenarios
-- giving the system a sensible default behavior
+> 既然已经有 baseline 的 rule-based pipeline，为什么还要加 LLM？
 
-In interviews, I would also add that the code already acknowledges this is an MVP heuristic, and in production the better approach would be to require an explicit `wallet_address`.
+**回答**
 
-## 8. What feels most production-like and least production-like?
+加 LLM 不是为了替代 baseline，而是为了增强 baseline。
 
-### 中文问题
-你这个项目最像 production 的地方是什么，最不像 production 的地方又是什么？
+rule-based 的优势是稳定、便宜、可控、可测试，但它更适合覆盖固定、明确、可枚举的风险信号，比如高频交易、大额交易、显著净流出。真实用户提问不会总是按这些固定规则来问，用户更可能直接问“这个钱包可不可疑”“你帮我总结这个地址的风险重点”。
 
-### English Question
-What is the most production-like part of this project, and what is the least production-like part?
+这时候就需要 LLM 把多个结构化特征组合起来，生成更自然、更灵活、更贴近问题语境的解释。
 
-### 中文回答
-我觉得这个项目最像 production 的地方，不是它用了 OpenAI 或 LangChain，而是它的分层和输出契约设计。
+所以在我的设计里：
 
-比较像 production 的点有：
-- 路由层、service 层、schema 层职责分离
-- 固定 pipeline 和 Agent 共用底层能力，而不是重复造逻辑
-- 输出统一为结构化 schema，便于前端接入和测试
-- LLM 调用失败时有规则回退，不会让整个接口彻底不可用
+- rule-based 是底座
+- LLM 是解释增强层
+- Agent 是编排和交互层
 
-这些点说明它至少有明确的工程边界和可维护性意识。
+如果以后要加 RAG，那也是后续增强方向。更适合在接入真实链上标签、地址画像和知识库之后，用来补充事实检索能力，而不是当前版本的核心。
 
-最不像 production 的地方，是数据和规则深度还远远不够。
+---
 
-当前项目没有真实链上数据源，交易主要来自 mock data；也没有地址标签系统、代币价值归一化、协议识别、持久化存储、缓存、异步任务和更完整的监控告警。严格说，它更像一个结构很清楚的 backend MVP，而不是完整的链上风控系统。
+# English Overview
 
-一句话可以总结成：架构思路比较像 production，但数据真实性和业务深度还明显停留在 MVP。
+## One-Glance Full Project Breakdown
 
-### English Answer
-The most production-like part of this project is not that it uses OpenAI or LangChain. It is the way the system is layered and how the output contract is designed.
+### 1. One-line Description
 
-The parts that feel production-like are:
-- clear separation between route layer, service layer, and schema layer
-- shared lower-level business logic reused by both the fixed pipeline and the agent path
-- unified structured output for frontend integration and testing
-- graceful fallback from LLM analysis to rule-based analysis instead of total failure
+This is a FastAPI backend for wallet risk analysis. It first converts transaction data into structured features, then generates risk analysis through rule-based logic or optional LLM reasoning. On top of that, it provides a LangChain tool-calling Agent endpoint for natural-language questions.
 
-These choices show engineering boundaries and maintainability awareness.
+### 2. System Layers
 
-The least production-like part is the depth of the data and domain logic.
+#### API Layer
 
-Right now there is no real on-chain data source. The transactions mainly come from deterministic mock data. There is also no address labeling system, no token value normalization, no protocol classification, no persistent storage, no caching, no async job layer, and no strong observability stack. So in practice, this is a well-structured backend MVP, not a full production blockchain risk platform.
+- File: `app/api/routes.py`
+- Role: receives requests, validates input, orchestrates services, returns typed JSON
 
-In one sentence: the architecture feels more production-like than the data realism and domain depth.
+#### Schema Layer
 
-## 9. If the Agent is the orchestration layer, what is the boundary between orchestration and business logic?
+- Files: `app/models/schemas.py`, `app/models/agent_schemas.py`
+- Role: defines stable request/response contracts
 
-### 中文问题
-你说 Agent 是 orchestration layer，不是业务层。那这两者的边界该怎么定义？
+#### Data / Input Preparation Layer
 
-### English Question
-You said the Agent is the orchestration layer, not the business layer. How do you define the boundary between them?
+- Files: `app/services/mock_data.py`, `app/services/wallet_resolve.py`
+- Role: prepares transactions and determines the subject wallet
 
-### 中文回答
-我会把边界定义成一句话：业务层负责“能力本身”，编排层负责“什么时候、按什么顺序调用这些能力”。
+#### Feature Extraction Layer
 
-在这个项目里，业务层包括 mock data、wallet resolve、feature extraction 和 risk analysis。这些模块各自都有明确输入输出，就算没有 Agent，它们也能单独运行，也能被固定 pipeline 直接调用。
+- File: `app/services/feature_extraction.py`
+- Role: transforms raw transactions into structured features such as net flow, large transaction count, high-frequency flags, and unique counterparties
 
-Agent 不负责重新实现这些逻辑。它只是把这些能力包装成 tools，然后根据用户问题选择要不要调用、先调用哪个、最后怎么组织回答。
+#### Analysis Layer
 
-所以业务层回答的是：
-- 怎么生成交易数据
-- 怎么抽取特征
-- 怎么做风险分析
+- File: `app/services/ai_analysis.py`
+- Role: generates unified risk analysis from extracted features
+- Behavior: uses rule-based analysis without a key, optional OpenAI with a key, and falls back to rules on failure
 
-而 Agent 层回答的是：
-- 针对当前问题，需要不要查交易
-- 要不要抽特征
-- 要不要做风险评估
-- 最后结果怎么面向用户表达
+#### Agent Orchestration Layer
 
-这样分层的好处是，业务逻辑不会被 prompt 和 Agent 绑定死，后面就算不用 LangChain，或者改成别的 orchestration 方式，底层 service 也能继续复用。
+- Files: `app/services/agent_tools.py`, `app/services/agent_runner.py`
+- Role: wraps existing capabilities as tools and lets the model decide how to call them
 
-### English Answer
-I define the boundary like this: the business layer owns the capabilities themselves, while the orchestration layer decides when and in what order to use those capabilities.
+#### Agent Formatting Layer
 
-In this project, the business layer includes mock data generation, wallet resolution, feature extraction, and risk analysis. Each of these modules has explicit inputs and outputs, and they can run without the agent. The fixed pipeline already proves that.
+- File: `app/services/agent_formatting.py`
+- Role: converts unstable raw agent output into stable product output such as `agent_answer`, `risk_assessment`, and `tool_trace`
 
-The agent does not re-implement those capabilities. It only wraps them as tools and decides, based on the user's question, whether to call them, which one to call first, and how to organize the final response.
+### 3. Two Main Flows
 
-So the business layer answers questions like:
-- how transaction data is obtained
-- how features are extracted
-- how risk is assessed
+#### Fixed Pipeline
 
-The agent layer answers questions like:
-- do we need transaction retrieval for this question
-- do we need feature extraction
-- do we need risk assessment
-- how should the result be presented to the user
+- Endpoint: `POST /analyze-wallet`
+- Nature: deterministic pipeline
+- Role: stable, low-cost, testable baseline analysis path
 
-This separation is useful because it prevents the core business logic from being tightly coupled to prompts or one specific agent framework. Even if we replaced LangChain or removed the agent entirely, the underlying services would still be reusable.
+Flow:
 
+1. Receive `wallet_address` or `mock_transactions`
+2. Normalize input and resolve the target wallet
+3. Extract structured features
+4. Enter the analysis layer
+5. Use rules by default, optionally use OpenAI, and fall back to rules on failure
+6. Return unified JSON
+
+#### Agent Flow
+
+- Endpoint: `POST /agent/analyze-wallet`
+- Nature: LLM-driven orchestration
+- Role: answers natural-language questions by dynamically using tools
+
+Flow:
+
+1. Receive `wallet_address` and `question`
+2. LangChain Agent decides whether and how to call tools
+3. Tools reuse existing services: transaction loading, feature extraction, risk assessment
+4. Formatting layer produces `agent_answer`, `risk_assessment`, and `tool_trace`
+5. Return a frontend-friendly and debug-friendly response
+
+### 4. What to Tell an Interviewer
+
+You can say:
+
+> The foundation of my project is a deterministic wallet analysis pipeline. It first converts transactions into structured features, then produces unified risk analysis through rule-based logic or optional LLM reasoning. On top of that, I added an Agent orchestration layer that wraps those same capabilities as tools, so the model can dynamically decide how to answer natural-language questions. So this is not just an LLM demo. It is a backend MVP centered on feature extraction, stable output contracts, and layered orchestration.
+
+### 5. Most Important Sentence
+
+> Rule-based logic is the foundation, the LLM is the enhancement layer, and the Agent is the orchestration layer.
+
+---
+
+# English Q&A
+
+## Q1
+
+**Question**
+
+> Why keep both `/analyze-wallet` and `/agent/analyze-wallet`?
+
+**Answer**
+
+Because they serve different goals.
+
+`/analyze-wallet` is the deterministic baseline pipeline. It is stable, lower-cost, testable, and still works without an OpenAI key because it can fall back to rules.
+
+`/agent/analyze-wallet` is the natural-language interaction path. It wraps existing capabilities as tools and lets the model decide how to use them based on the user's question.
+
+In short: one is the stable baseline, and the other is the AI interaction layer.
+
+## Q2
+
+**Question**
+
+> What is the real core of the project?
+
+**Answer**
+
+The real core is not OpenAI and not LangChain. It is the fixed analysis pipeline, especially the feature extraction layer.
+
+That layer defines the structured data abstraction used by everything else. The rule engine, the LLM analysis path, and even the agent tools all reuse the same extracted feature set.
+
+Without OpenAI, the project still works. Without the agent, it still works. But without feature extraction, it becomes just a thin LLM demo.
+
+## Q3
+
+**Question**
+
+> Why not let the LLM read raw transactions directly?
+
+**Answer**
+
+Because I wanted denoising, structure, and control.
+
+Raw transactions are noisy, token-expensive, and less stable for model output. Feature extraction compresses them into a cleaner, more explainable input space. That reduces cost, improves consistency, and lets rules and the LLM share the same input contract.
+
+So this is not only about saving money. It is about making the system more stable and testable.
+
+## Q4
+
+**Question**
+
+> How does the fixed pipeline work end to end?
+
+**Answer**
+
+It is a deterministic sequence.
+
+The request enters the FastAPI route layer and passes Pydantic validation. Then the system decides where transactions come from: user-provided transactions or deterministic mock data generated from the wallet address.
+
+Next, it resolves the subject wallet. Then it sends the transactions into feature extraction, which turns them into structured metrics.
+
+After that, those features go into the analysis layer. Without an OpenAI key, the system uses rule-based analysis. With a key, it can call OpenAI, but if the model fails or returns invalid JSON, it falls back to rules.
+
+Finally, it returns a unified response containing `wallet_address`, `extracted_features`, and `ai_analysis`.
+
+## Q5
+
+**Question**
+
+> Why unify `AIAnalysis` into one schema?
+
+**Answer**
+
+Because I wanted the analysis source to be replaceable while keeping the external contract stable.
+
+If rules and the LLM returned different formats, the API layer, frontend, tests, and agent tools would all need separate adaptation logic. A unified schema keeps integration simpler, fallback cleaner, and testing easier.
+
+This is really about enforcing a stable output contract.
+
+## Q6
+
+**Question**
+
+> Why is `agent_formatting` necessary?
+
+**Answer**
+
+Because raw agent output is too unstable to expose directly.
+
+Without `agent_formatting`, the final answer would vary too much for frontend binding and automated tests, structured risk data could be lost, and debugging would be much harder.
+
+So this layer is not just presentation polish. It converts unstable reasoning output into stable product output: natural-language answer, structured risk object, and tool trace.
+
+## Q7
+
+**Question**
+
+> Why is `wallet_resolve` not sophisticated, but still worth keeping?
+
+**Answer**
+
+Because it is just an MVP-level heuristic. When there is no explicit `wallet_address`, it counts address frequency in the transactions and picks the most common one. That is lightweight, but not rigorous enough for complex real-world chain data.
+
+It is still worth keeping because it lets the system continue working in a transactions-only scenario instead of failing immediately.
+
+So I treat it as a compatibility helper, not as a core intelligence feature.
+
+## Q8
+
+**Question**
+
+> What feels most production-like and least production-like in this project?
+
+**Answer**
+
+The most production-like part is the layering and output contract design:
+
+- clear route, service, and schema boundaries
+- shared lower-level logic between the fixed pipeline and the agent path
+- unified structured outputs
+- rule fallback when LLM calls fail
+
+The least production-like part is the limited data realism and domain depth. It still relies on mock data and lacks real on-chain ingestion, labeling, persistent storage, and stronger observability.
+
+So it is best described as a well-structured backend MVP, not a full production risk platform.
+
+## Q9
+
+**Question**
+
+> If the Agent is the orchestration layer, what is its boundary with business logic?
+
+**Answer**
+
+The business layer owns the capabilities themselves. The orchestration layer decides when and in what order to use them.
+
+In this project, mock data generation, wallet resolution, feature extraction, and risk analysis are business capabilities. They can run without the agent.
+
+The agent does not re-implement those capabilities. It just wraps them as tools and decides which ones to call, in what order, and how to present the result.
+
+## Q10
+
+**Question**
+
+> Does this project have a baseline pipeline? What is it?
+
+**Answer**
+
+Yes. The baseline is clearly the fixed path behind `POST /analyze-wallet`.
+
+It is not a pure LLM workflow. It is a backend pipeline built on deterministic feature extraction and rule-based analysis. The core sequence is:
+
+- input normalization
+- wallet resolution
+- feature extraction
+- risk analysis
+- unified response
+
+Most importantly, it does not depend on the LLM to exist. Without a key, it still runs through rules.
+
+## Q11
+
+**Question**
+
+> If the rule-based baseline already exists, why add an LLM?
+
+**Answer**
+
+Because the LLM is there to enhance the baseline, not replace it.
+
+Rule-based logic is stable, cheap, controllable, and testable, but it is better at fixed and enumerable signals such as high-frequency behavior, large transactions, and strong net outflow.
+
+Real users do not always ask questions in those fixed dimensions. They ask things like "Does this wallet look suspicious?" or "Can you summarize the risk of this address?" That is where the LLM becomes useful. It combines multiple structured signals and turns them into more natural, more flexible, question-aware explanations.
+
+So in my design:
+
+- rule-based logic is the foundation
+- the LLM is the interpretation enhancement layer
+- the agent is the orchestration and interaction layer
+
+If I add RAG in the future, that would be a later enhancement for factual retrieval after integrating real labels and knowledge sources, not the core of the current version.

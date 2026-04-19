@@ -43,12 +43,27 @@ def _resolve_analysis_input(body: AnalyzeWalletRequest) -> Tuple[str, List[Trans
     return wallet, txs
 
 
-@router.get("/health")
+@router.get(
+    "/health",
+    tags=["System"],
+    summary="Health check",
+    description="Lightweight endpoint used to confirm that the FastAPI service is running.",
+)
 async def health() -> Dict[str, str]:
     return {"status": "ok"}
 
 
-@router.post("/agent/analyze-wallet", response_model=AgentAnalyzeWalletResponse)
+@router.post(
+    "/agent/analyze-wallet",
+    response_model=AgentAnalyzeWalletResponse,
+    tags=["Agent"],
+    summary="Analyze a wallet through a tool-calling agent",
+    description=(
+        "Runs a single-turn LangChain tool-calling agent. "
+        "The model can choose to load mock transactions, extract wallet features, "
+        "and assess risk depending on the user's natural-language question."
+    ),
+)
 async def agent_analyze_wallet(body: AgentAnalyzeWalletRequest) -> AgentAnalyzeWalletResponse:
     """
     LangChain tool-calling agent: model chooses tools based on the question.
@@ -66,7 +81,17 @@ async def agent_analyze_wallet(body: AgentAnalyzeWalletRequest) -> AgentAnalyzeW
         raise HTTPException(status_code=502, detail="智能体执行失败，请稍后重试或查看日志。") from exc
 
 
-@router.post("/analyze-wallet", response_model=AnalyzeWalletResponse)
+@router.post(
+    "/analyze-wallet",
+    response_model=AnalyzeWalletResponse,
+    tags=["Pipeline"],
+    summary="Analyze a wallet through the fixed pipeline",
+    description=(
+        "Runs the deterministic wallet analysis path: "
+        "resolve input data, identify the subject wallet, extract features, "
+        "and return structured risk analysis."
+    ),
+)
 async def analyze_wallet(body: AnalyzeWalletRequest) -> AnalyzeWalletResponse:
     """
     分析钱包：可传 wallet_address（自动 mock）、或传 mock_transactions。

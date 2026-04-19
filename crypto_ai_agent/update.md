@@ -22,3 +22,11 @@
 - Expanded `.env.example` and README configuration notes so runtime knobs for logging and feature thresholds are easier to discover and maintain.
 - Added a regression test for the transaction-only analysis path to better protect current API behavior.
 - Overall result: same core logic and same API flow, but clearer separation of concerns, cleaner configuration, and slightly stronger MVP engineering quality.
+
+## 2026-04-19
+
+- Improved the generated API demo UI by refining the FastAPI/OpenAPI presentation rather than introducing a separate frontend framework.
+- Added clearer endpoint grouping, summaries, and descriptions for the fixed pipeline, agent, and system routes so the docs page is easier to read during demos.
+- Expanded request and response schema metadata with field descriptions and example payloads, making the docs-based frontend more self-explanatory.
+- Kept the existing backend logic and API behavior unchanged while making the demo experience cleaner and more presentation-friendly.
+- Updated the interview preparation document structure so project explanation, system layering, and Q&A are easier to scan in both Chinese and English.
