@@ -264,7 +264,7 @@ Layers separate **data ingestion**, **feature engineering**, and **reasoning**. 
 **pip**
 
 ```bash
-cd /Users/kevinlee/Desktop/Crypto_AI_Agent
+cd Crypto_AI_Agent
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -273,7 +273,7 @@ pip install -r requirements.txt
 **uv（可选）**
 
 ```bash
-cd /Users/kevinlee/Desktop/Crypto_AI_Agent
+cd Crypto_AI_Agent
 uv venv && source .venv/bin/activate
 uv pip install -r requirements.txt
 ```
@@ -300,7 +300,7 @@ After editing `.env`, **restart** uvicorn (`get_settings` uses `lru_cache`).
 **Run commands from the repository root** so imports like `app` and `utils` resolve correctly.
 
 ```bash
-cd /Users/kevinlee/Desktop/Crypto_AI_Agent
+cd Crypto_AI_Agent
 .venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -436,7 +436,7 @@ For OpenAI-compatible gateways, adjust `OPENAI_BASE_URL` and `OPENAI_MODEL` per 
 ## 13. Tests / 测试
 
 ```bash
-cd /Users/kevinlee/Desktop/Crypto_AI_Agent
+cd Crypto_AI_Agent
 .venv/bin/python -m pytest -q
 ```
 
@@ -514,4 +514,7 @@ MVP uses “most frequent address”; production clients should pass `wallet_add
 
 ## 18. License / 许可证
 
-MIT（可按需修改；作品展示建议附上你自己的 LICENSE 说明。）
+This repository does not currently include a standalone `LICENSE` file.
+
+当前仓库暂未单独提供 `LICENSE` 文件。  
+如果你准备公开长期维护或允许他人复用，建议后续补充明确的许可证说明，例如 MIT。
