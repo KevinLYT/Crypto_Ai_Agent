@@ -264,7 +264,7 @@ Layers separate **data ingestion**, **feature engineering**, and **reasoning**. 
 **pip**
 
 ```bash
-cd crypto_ai_agent
+cd /Users/kevinlee/Desktop/Crypto_AI_Agent
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -273,7 +273,7 @@ pip install -r requirements.txt
 **uv（可选）**
 
 ```bash
-cd crypto_ai_agent
+cd /Users/kevinlee/Desktop/Crypto_AI_Agent
 uv venv && source .venv/bin/activate
 uv pip install -r requirements.txt
 ```
@@ -297,12 +297,11 @@ After editing `.env`, **restart** uvicorn (`get_settings` uses `lru_cache`).
 
 ## 9. Run the Server / 启动服务
 
-**Always run commands from the `crypto_ai_agent` directory** so imports like `app` and `utils` resolve correctly.
+**Run commands from the repository root** so imports like `app` and `utils` resolve correctly.
 
 ```bash
-cd crypto_ai_agent
-source .venv/bin/activate
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+cd /Users/kevinlee/Desktop/Crypto_AI_Agent
+.venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - **Interactive API docs (Swagger UI):** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)  
@@ -437,9 +436,8 @@ For OpenAI-compatible gateways, adjust `OPENAI_BASE_URL` and `OPENAI_MODEL` per 
 ## 13. Tests / 测试
 
 ```bash
-cd crypto_ai_agent
-source .venv/bin/activate
-pytest -q
+cd /Users/kevinlee/Desktop/Crypto_AI_Agent
+.venv/bin/python -m pytest -q
 ```
 
 **What the tests cover / 测试覆盖说明**
@@ -452,7 +450,7 @@ pytest -q
 | `tests/test_agent_formatting.py` | Parsing, tool summaries, NL answer **without** calling OpenAI | 格式化与后处理单测 |
 | `tests/conftest.py` | Clears `get_settings` cache between tests | 避免环境变量缓存串味 |
 
-Run from `crypto_ai_agent` so imports resolve the same way as uvicorn.
+Run from the repository root so imports resolve the same way as uvicorn.
 
 ---
 
@@ -501,7 +499,7 @@ Run from `crypto_ai_agent` so imports resolve the same way as uvicorn.
 ## 17. FAQ / 常见问题
 
 **`ImportError: No module named 'utils'`**  
-Work in `crypto_ai_agent` and run `uvicorn app.main:app`.
+Work in the repository root and run `.venv/bin/python -m uvicorn app.main:app`.
 
 **OpenAI errors on `/analyze-wallet` but you still get JSON**  
 By design: errors fall back to the rule engine; check server logs.
