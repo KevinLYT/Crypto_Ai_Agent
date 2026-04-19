@@ -517,4 +517,3 @@ MVP uses “most frequent address”; production clients should pass `wallet_add
 This repository does not currently include a standalone `LICENSE` file.
 
 当前仓库暂未单独提供 `LICENSE` 文件。  
-如果你准备公开长期维护或允许他人复用，建议后续补充明确的许可证说明，例如 MIT。
