@@ -70,4 +70,4 @@ TTL 缓存解决短时间内重复读取。多个请求同时遇到缓存未命�
 
 **哪些结论还没有实测？**
 
-本地验证覆盖了 Windows Python 3.11、Chrome、公开地址读取和模拟的模型调用流程。没有使用付费密钥验证 GPT-6.3 在线回答，也没有执行远程 GitHub Actions、线上压测或多实例部署。应在实际完成后再补充这些结果。
+本地验证覆盖了 Windows Python 3.11、Chrome、公开地址读取和模拟的模型调用流程。[GitHub Actions 的首次远程检查](https://github.com/KevinLYT/Crypto_Ai_Agent/actions/runs/48931676173)已在 Ubuntu 上通过 Python 3.11 和 3.12 两组测试。尚未使用付费密钥验证 GPT-6.3 在线回答，也未执行线上压测或多实例部署。

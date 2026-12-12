@@ -10,6 +10,18 @@ A FastAPI application for reviewing wallet activity and asking questions about s
 
 Use Python 3.11 or 3.12. Run these commands from the repository root. The dashboard and the synthetic ledger work without an API key or a JavaScript build step.
 
+<details>
+<summary>Windows 中文启动指南</summary>
+
+1. 安装 Python 3.11 或 3.12，确保 PowerShell 能运行 `python --version`。如果项目已经下载，直接打开包含 `README.md` 的文件夹。
+2. 双击 `start.cmd`。首次运行会在项目目录创建 `.venv` 并联网安装运行依赖。看到 `Uvicorn running on http://127.0.0.1:8000` 后，打开 [本地首页](http://127.0.0.1:8000/)。使用期间请保留启动窗口，结束时在窗口中按 Ctrl+C。
+3. 首页默认显示 62 笔模拟转账。点击 **View 7 transfers** 可以查看触发密集转账规则的交易。要查询真实以太坊数据，点击 **Analyze wallet → Ethereum → Use public example → Run analysis**。这里只查询公开地址的第一页记录。
+4. 可选的 **Ask agent** 需要 OpenAI API Key。如果还没有 `.env`，在项目目录运行 `Copy-Item .env.example .env`，用文本编辑器填写 `.env` 里的 `OPENAI_API_KEY` 并重启服务。请勿将密钥放进 `.env.example` 或提交到 GitHub。模型调用可能产生费用。
+
+如果提示端口 8000 已占用，先打开 [健康检查](http://127.0.0.1:8000/health) 看服务是否已经运行。需要换端口时，在项目目录用 PowerShell 执行 `.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001`，然后访问 [备用地址](http://127.0.0.1:8001/)。
+
+</details>
+
 **Windows PowerShell**
 
 Double-click `start.cmd` or run `.\start.cmd` in PowerShell. It creates a local virtual environment and installs runtime dependencies on first use. Keep the window open while using [Tracewell](http://127.0.0.1:8000/). Press Ctrl+C in that window to stop the service.
