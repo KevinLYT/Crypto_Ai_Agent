@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tracewell · Wallet overview</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/mark.svg">
+  <script src="/static/dashboard.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="/"><img src="/static/mark.svg" alt="" width="34" height="34">Tracewell</a>
+    <nav>
+      <a href="/" class="current">Overview</a>
+      <a href="/docs" target="_blank" rel="noopener">API docs <i data-icon="external"></i></a>
+    </nav>
+    <div class="nav-end">
+      <span id="status">Connecting</span>
+      <a class="github" href="https://github.com/KevinLYT/Crypto_Ai_Agent" target="_blank" rel="noopener" aria-label="GitHub repository"><i data-icon="github"></i></a>
+      <button id="agentBtn" class="agent" disabled><i data-icon="spark"></i> Ask agent</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <div class="flex"><h1>Wallet overview</h1><span id="source" class="badge" hidden></span></div>
+      <div class="meta">
+        <button class="plain" id="wallet" aria-label="Copy wallet address"></button>
+        <span id="dateRange"></span>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="export" disabled><i data-icon="download"></i>Export <span class="wide">JSON</span></button>
+      <button id="new" class="primary"><i data-icon="search"></i>Analyze wallet</button>
+    </div>
+  </div>
+  <div id="alert" role="alert" hidden></div>
+  <p id="loading" role="status">Loading wallet activity…</p>
+  <div id="dashboard" hidden>
+    <div class="panels">
+      <section class="card flows">
+        <div class="between">
+          <h2>Asset flows</h2>
+          <div class="select-box asset-select"><span id="assetIcon"></span><select id="asset" aria-label="Asset"></select><i data-icon="chevron"></i></div>
+        </div>
+        <div class="values">
+          <div><span><b></b>Inflow</span><strong id="inflow"></strong></div>
+          <div><span><b></b>Outflow</span><strong id="outflow"></strong></div>
+          <div><span>Net flow</span><strong id="net"></strong></div>
+        </div>
+        <div id="plot"><svg id="chart" role="img" aria-label="Inflow and outflow by day in UTC"></svg><div id="tip" hidden></div></div>
+      </section>
+      <section class="card review">
+        <div class="between">
+          <h2>Review signals</h2>
+          <button id="priority" class="badge"></button>
+        </div>
+        <div id="signals"></div>
+        <button class="plain muted" id="method"><i data-icon="info"></i>How review priority works</button>
+      </section>
+    </div>
+    <section class="card ledger" id="ledger">
+      <div class="between ledger-top">
+        <div class="flex"><h2>Transactions</h2><span id="count"></span></div>
+        <div class="filters">
+          <label class="search"><i data-icon="search"></i><input type="search" id="filter" placeholder="Find counterparty" aria-label="Find counterparty"></label>
+          <div class="select-box"><i data-icon="filter"></i><select id="direction" aria-label="Direction">
+            <option value="all">All directions</option><option>Received</option><option>Sent</option></select><i data-icon="chevron"></i>
+          </div>
+        </div>
+      </div>
+      <button class="chip" id="activeFilter" hidden></button>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th><button id="sort" class="plain">Date &amp; time (UTC) <i data-icon="down"></i></button></th>
+            <th>Direction</th><th>Counterparty</th><th>Asset</th><th class="number">Amount</th><th>Signal</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="empty" hidden>No transfers match this view.</p>
+      <div class="between pager">
+        <span id="pageLabel"></span>
+        <div class="flex"><button id="prev" aria-label="Previous page"><i data-icon="left"></i></button><button id="next" aria-label="Next page"><i data-icon="right"></i></button></div>
+      </div>
+    </section>
+    <footer><span id="scope"></span><span id="snapshot"></span></footer>
+  </div>
+</main>
+
+<dialog id="analyzeDialog">
+  <div class="between"><h2>Analyze wallet</h2><button class="close plain" aria-label="Close"><i data-icon="x"></i></button></div>
+  <form id="analyzeForm">
+    <div class="modes">
+      <label><input type="radio" name="mode" value="ethereum" checked>Ethereum</label>
+      <label><input type="radio" name="mode" value="custom">Import JSON</label>
+      <label><input type="radio" name="mode" value="demo">Demo</label>
+    </div>
+    <p id="modeNote"></p>
+    <label id="addressLabel">Wallet address<input id="address" placeholder="0x…" autocomplete="off" maxlength="100"></label>
+    <button class="plain" type="button" id="example">Use public example · 0xd8da…6045</button>
+    <label id="customLabel" hidden>Request JSON<textarea id="custom" rows="8"></textarea></label>
+    <p class="error" role="alert" id="inputError"></p>
+    <button class="primary" id="submit"><i data-icon="search"></i>Run analysis</button>
+  </form>
+</dialog>
+<dialog id="agentDialog">
+  <div class="between"><h2><i data-icon="spark"></i> Wallet agent</h2><button class="close plain" aria-label="Close"><i data-icon="x"></i></button></div>
+  <p id="agentNote"></p>
+  <form id="askForm">
+    <label>Question<textarea rows="3" id="question" required maxlength="1500">Which transfers should I review first, and why?</textarea></label>
+    <button class="primary" id="ask"><i data-icon="spark"></i>Ask agent</button>
+  </form>
+  <div id="answer" aria-live="polite"></div>
+</dialog>
+<dialog id="rulesDialog">
+  <div class="between"><h2>Review priority</h2><button class="close plain" aria-label="Close"><i data-icon="x"></i></button></div>
+  <p>Each distinct rule counts once, even when several assets trigger it.</p>
+  <ul>
+    <li><strong>Frequency</strong> checks short bursts and transfers per active UTC day.</li>
+    <li><strong>Size</strong> compares each transfer with the mean for its asset.</li>
+    <li><strong>Concentration</strong> checks the largest recipient’s share of outgoing volume per asset.</li>
+  </ul>
+  <p>Zero matches gives low priority, one gives medium and two or more gives high. Empty samples have insufficient data.</p>
+  <p>These rules help prioritize manual review. They cannot establish ownership, fraud or wallet safety.</p>
+  <p id="scopeNote"></p>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

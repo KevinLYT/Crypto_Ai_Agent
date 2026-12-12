@@ -1,81 +1,74 @@
-"""FastAPI entrypoint."""
-
-from __future__ import annotations
+"""FastAPI app and same-origin dashboard."""
 
 import logging
-from typing import Dict
 from contextlib import asynccontextmanager
+from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
 
-from fastapi import FastAPI
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
+from app.services.ethereum import EthereumSource
 from utils.config import get_settings
 from utils.logging import configure_logging
 
 configure_logging(get_settings().log_level)
 logger = logging.getLogger(__name__)
-
-APP_DESCRIPTION = """
-Structured backend MVP for blockchain-style wallet risk analysis.
-
-This service provides two complementary paths:
-
-- `POST /analyze-wallet`: deterministic feature extraction + rules / optional OpenAI analysis
-- `POST /agent/analyze-wallet`: LangChain tool-calling agent for question-driven analysis
-
-The current project does not bundle a custom frontend. The primary interactive UI is the generated API documentation at `/docs`.
-""".strip()
-
-OPENAPI_TAGS = [
-    {
-        "name": "Pipeline",
-        "description": "Deterministic baseline analysis endpoints with stable JSON output.",
-    },
-    {
-        "name": "Agent",
-        "description": "Tool-calling agent endpoints for natural-language wallet analysis.",
-    },
-    {
-        "name": "System",
-        "description": "Operational endpoints such as health checks.",
-    },
-]
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpx2").setLevel(logging.WARNING)
+STATIC = Path(__file__).with_name("static")
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
-    # 预留：启动时初始化链上客户端、连接池、向量索引等
-    logger.info("application startup")
-    yield
-    # 预留：关闭资源
-    logger.info("application shutdown")
+async def lifespan(app: FastAPI):
+    async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=5)) as client:
+        app.state.http = client
+        app.state.ethereum = EthereumSource(client)
+        yield
 
 
 app = FastAPI(
-    title="Blockchain Wallet Security Analysis Agent (MVP)",
-    summary="FastAPI backend for deterministic wallet analysis plus an optional tool-calling agent.",
-    description=APP_DESCRIPTION,
-    version="0.1.0",
+    title="Tracewell · Wallet analysis",
+    description="Review demo, custom or Ethereum activity. Ask a tool-calling agent to explain the evidence.",
+    version="0.2.0",
     lifespan=lifespan,
-    contact={
-        "name": "Project Demo",
-    },
-    openapi_tags=OPENAPI_TAGS,
-    docs_url="/docs",
-    redoc_url="/redoc",
 )
+
+
+@app.middleware("http")
+async def trace_request(request: Request, call_next):
+    request_id = uuid4().hex
+    start = perf_counter()
+    response = await call_next(request)
+    elapsed = (perf_counter() - start) * 1000
+    response.headers["X-Request-ID"] = request_id
+    response.headers["Server-Timing"] = f"app;dur={elapsed:.1f}"
+    if request.method == "POST":
+        response.headers["Cache-Control"] = "no-store"
+        logger.info(
+            "request=%s path=%s status=%s duration_ms=%.1f",
+            request_id,
+            request.url.path,
+            response.status_code,
+            elapsed,
+        )
+    return response
+
 
 app.include_router(router)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
-@app.get(
-    "/",
-    tags=["System"],
-    summary="Root index",
-    description="Minimal root endpoint that points users to the fixed pipeline, agent endpoint, and generated docs.",
-)
-async def root() -> Dict[str, str]:
-    return {
-        "message": "POST /analyze-wallet (pipeline) or POST /agent/analyze-wallet (LangChain agent)",
-        "docs": "/docs",
-    }
+@app.get("/", include_in_schema=False)
+async def dashboard() -> FileResponse:
+    return FileResponse(
+        STATIC / "index.html",
+        headers={
+            "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "Referrer-Policy": "no-referrer",
+        },
+    )

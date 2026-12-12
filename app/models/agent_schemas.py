@@ -1,64 +1,44 @@
-"""Schemas for the LangChain agent API."""
+"""One question over one read-only wallet snapshot."""
 
-from __future__ import annotations
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from typing import List, Optional
-
-from pydantic import BaseModel, Field, field_validator
-
-from app.models.schemas import AIAnalysis, ExtractedFeatures
+from app.models.schemas import AIAnalysis, Citation, ExtractedFeatures, Provenance, WalletInput
 
 
-class AgentAnalyzeWalletRequest(BaseModel):
-    """POST /agent/analyze-wallet body."""
-
-    model_config = {
-        "json_schema_extra": {
-            "example": {
-                "wallet_address": "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb",
-                "question": "Is this wallet suspicious? Summarize the main risk signals.",
-            }
+class AgentAnalyzeWalletRequest(WalletInput):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"wallet_address": "0xabc", "question": "Which transfers should I review first?"}
         }
-    }
+    )
+    question: str = Field(min_length=1, max_length=1500)
+    expected_snapshot_id: str | None = Field(None, pattern=r"^[0-9a-f]{64}$")
 
-    wallet_address: str = Field(..., min_length=1, description="Target wallet (hex-style string for MVP mocks).")
-    question: str = Field(..., min_length=1, description="Natural-language question about the wallet.")
-
-    @field_validator("wallet_address", "question")
+    @field_validator("question", mode="before")
     @classmethod
-    def strip_non_empty(cls, v: str) -> str:
-        s = v.strip()
-        if not s:
-            raise ValueError("must not be empty")
-        return s
+    def strip_question(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class ToolTraceSummary(BaseModel):
-    """Human-readable summary of one tool invocation (product / debug friendly)."""
-
     tool: str
     summary: str
 
 
-class AgentAnalyzeWalletResponse(BaseModel):
-    """POST /agent/analyze-wallet response envelope."""
+class AgentUsage(BaseModel):
+    model: str
+    requests: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
 
-    wallet_address: str = Field(..., description="Normalized wallet address analyzed by the agent.")
-    question: str = Field(..., description="Original natural-language question from the user.")
-    agent_answer: str = Field(
-        ...,
-        description="Natural-language answer suitable for direct UI display.",
-    )
-    risk_assessment: Optional[AIAnalysis] = Field(
-        default=None,
-        description="Structured risk output (same shape as /analyze-wallet ai_analysis).",
-    )
-    extracted_features: Optional[ExtractedFeatures] = Field(
-        default=None,
-        description="Structured features, if the extraction tool was used during the run.",
-    )
-    tool_trace: List[ToolTraceSummary] = Field(default_factory=list)
-    error: Optional[str] = Field(
-        default=None,
-        description="Reserved field for future productized agent error surfacing.",
-    )
+
+class AgentAnalyzeWalletResponse(BaseModel):
+    wallet_address: str
+    question: str
+    agent_answer: str
+    risk_assessment: AIAnalysis
+    extracted_features: ExtractedFeatures
+    tool_trace: list[ToolTraceSummary]
+    provenance: Provenance
+    citations: list[Citation]
+    usage: AgentUsage

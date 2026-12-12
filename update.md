@@ -1,5 +1,13 @@
 # Project Updates
 
+## 2026-12-11 · Tracewell 0.2
+
+- Added a browser dashboard, an explicit Ethereum data source, custom JSON import and report export.
+- Separated flows by asset and linked review rules to the underlying transfers. Replaced the nested burst scan with a sliding window.
+- Moved question answering to a bounded Responses API loop with server-owned tools, snapshot checks and validated evidence IDs.
+- Added provider and model replay tests, a GitHub Actions workflow, browser checks and [reproducible measurement notes](docs/validation.md).
+- The entries below describe earlier revisions. See the [README](README.md) for current behavior and API changes.
+
 ## 2026-04-09
 
 - Project was in the early backend-demo stage, centered on a deterministic wallet analysis pipeline.

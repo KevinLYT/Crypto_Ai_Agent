@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.models.schemas import Transaction
 from app.services.feature_extraction import extract_features
@@ -10,7 +10,7 @@ def test_extract_features_basic() -> None:
     w = "0xabc"
     txs = [
         Transaction(
-            timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+            timestamp=datetime(2024, 1, 1, tzinfo=UTC),
             from_address="0xpeer",
             to_address=w,
             amount=100.0,
@@ -18,7 +18,7 @@ def test_extract_features_basic() -> None:
             tx_type="transfer",
         ),
         Transaction(
-            timestamp=datetime(2024, 1, 2, tzinfo=timezone.utc),
+            timestamp=datetime(2024, 1, 2, tzinfo=UTC),
             from_address=w,
             to_address="0xpeer",
             amount=40.0,
@@ -42,7 +42,7 @@ def test_extract_features_basic() -> None:
 def test_infer_wallet() -> None:
     txs = [
         Transaction(
-            timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+            timestamp=datetime(2024, 1, 1, tzinfo=UTC),
             from_address="0xaaa",
             to_address="0xbbb",
             amount=1.0,
@@ -50,7 +50,7 @@ def test_infer_wallet() -> None:
             tx_type="transfer",
         ),
         Transaction(
-            timestamp=datetime(2024, 1, 2, tzinfo=timezone.utc),
+            timestamp=datetime(2024, 1, 2, tzinfo=UTC),
             from_address="0xbbb",
             to_address="0xccc",
             amount=2.0,
@@ -58,7 +58,7 @@ def test_infer_wallet() -> None:
             tx_type="transfer",
         ),
         Transaction(
-            timestamp=datetime(2024, 1, 3, tzinfo=timezone.utc),
+            timestamp=datetime(2024, 1, 3, tzinfo=UTC),
             from_address="0xddd",
             to_address="0xbbb",
             amount=3.0,
